@@ -1,0 +1,1315 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart Home — 3D Макет дома</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <style>
+    :root {
+      color-scheme: light;
+    }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #f4f6f9;
+      color: #0f172a;
+      overflow: hidden;
+    }
+    /* Кастомные ползунки в минималистичном стиле */
+    input[type="range"].smart-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      outline: none;
+    }
+    input[type="range"].smart-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #0f172a;
+      border: 2px solid #ffffff;
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.25);
+      cursor: pointer;
+      transition: transform 0.15s ease;
+    }
+    input[type="range"].smart-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.12);
+    }
+    /* Тонкий скроллбар панели */
+    .panel-scroll::-webkit-scrollbar {
+      width: 6px;
+    }
+    .panel-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .panel-scroll::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 999px;
+    }
+    #scene-container canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+  </style>
+</head>
+<body class="h-screen w-screen flex flex-col lg:flex-row bg-[#f4f6f9] select-none">
+
+  <!-- Верхняя панель для мобильных устройств -->
+  <header class="lg:hidden flex items-center justify-between px-4 py-3 bg-white/95 backdrop-blur border-b border-slate-200/80 z-20">
+    <div class="flex items-center gap-2.5">
+      <div class="w-8 h-8 rounded-xl bg-slate-900 text-white flex items-center justify-center text-sm font-semibold">SH</div>
+      <div>
+        <h1 class="text-sm font-semibold text-slate-900 leading-tight">Smart Home 3D</h1>
+        <p class="text-[11px] text-slate-500">Интерактивный макет</p>
+      </div>
+    </div>
+    <button id="mobile-drawer-btn" type="button" class="px-3 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-medium active:scale-95 transition">
+      Панель
+    </button>
+  </header>
+
+  <!-- Основная 3D-сцена -->
+  <main class="relative flex-1 min-h-0 h-full overflow-hidden bg-gradient-to-b from-[#eef2f7] via-[#f6f8fb] to-[#e7ecf3]">
+    <div id="scene-container" class="w-full h-full cursor-grab active:cursor-grabbing"></div>
+
+    <!-- Плавающая верхняя панель камер и быстрых сценариев -->
+    <div class="absolute top-3 left-3 right-3 z-10 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+      <!-- Пресеты камер -->
+      <div id="camera-presets" class="pointer-events-auto flex flex-wrap items-center gap-1 bg-white/90 backdrop-blur-md p-1 rounded-2xl border border-slate-200/80 shadow-sm">
+        <button data-cam="overview" class="cam-btn px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-900 text-white transition">Обзор</button>
+        <button data-cam="living" class="cam-btn px-3 py-1.5 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-100 transition">Гостиная</button>
+        <button data-cam="kitchen" class="cam-btn px-3 py-1.5 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-100 transition">Кухня</button>
+        <button data-cam="bedroom" class="cam-btn px-3 py-1.5 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-100 transition">Спальня</button>
+        <button data-cam="top" class="cam-btn px-3 py-1.5 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-100 transition">Сверху</button>
+      </div>
+
+      <!-- Быстрые сценарии -->
+      <div id="scene-modes" class="pointer-events-auto flex flex-wrap items-center gap-1 bg-white/90 backdrop-blur-md p-1 rounded-2xl border border-slate-200/80 shadow-sm">
+        <button data-scene="morning" class="scene-btn px-2.5 py-1.5 rounded-xl text-xs font-medium text-slate-700 hover:bg-amber-50 hover:text-amber-700 transition">Утро</button>
+        <button data-scene="evening" class="scene-btn px-2.5 py-1.5 rounded-xl text-xs font-medium bg-amber-100 text-amber-900 transition">Вечерний уют</button>
+        <button data-scene="away" class="scene-btn px-2.5 py-1.5 rounded-xl text-xs font-medium text-slate-700 hover:bg-slate-100 transition">Охрана</button>
+        <button data-scene="night" class="scene-btn px-2.5 py-1.5 rounded-xl text-xs font-medium text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 transition">Ночь</button>
+      </div>
+    </div>
+
+    <!-- Нижняя подсказка и быстрые действия с дверями/вентиляцией -->
+    <div class="absolute bottom-3 left-3 right-3 z-10 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+      <div class="pointer-events-auto hidden sm:flex items-center gap-2 bg-white/85 backdrop-blur-md px-3.5 py-2 rounded-2xl border border-slate-200/80 shadow-sm text-xs text-slate-600">
+        <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+        <span>Нажмите на комнату в 3D или перетаскивайте камеру</span>
+      </div>
+
+      <div class="pointer-events-auto flex items-center gap-1.5 bg-white/90 backdrop-blur-md p-1.5 rounded-2xl border border-slate-200/80 shadow-sm">
+        <button id="master-light-btn" type="button" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-amber-100 text-amber-900 hover:bg-amber-200 transition">
+          Свет: <span id="master-light-label" class="font-semibold">ON</span>
+        </button>
+        <button id="master-vent-btn" type="button" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-sky-100 text-sky-900 hover:bg-sky-200 transition">
+          Вентиляция: <span id="master-vent-label" class="font-semibold">ON</span>
+        </button>
+        <button id="toggle-front-door" type="button" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-800 transition">
+          Дверь: <span id="front-door-label" class="font-semibold">ЗАКРЫТА</span>
+        </button>
+        <button id="toggle-cutaway" type="button" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-800 transition">
+          Стены: <span id="cutaway-label" class="font-semibold">Разрез</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Toast-уведомление (вместо alert) -->
+    <div id="toast-box" class="pointer-events-none absolute top-16 left-1/2 -translate-x-1/2 z-30 opacity-0 -translate-y-2 transition-all duration-300 bg-slate-900 text-white text-xs font-medium px-4 py-2 rounded-full shadow-lg">
+      Сценарий применён
+    </div>
+  </main>
+
+  <!-- Боковая панель управления (адаптивная) -->
+  <aside id="sidebar" class="fixed lg:static inset-y-0 right-0 z-30 w-full max-w-md lg:w-[400px] xl:w-[430px] bg-white border-l border-slate-200/90 flex flex-col transform translate-x-full lg:translate-x-0 transition-transform duration-300 shadow-2xl lg:shadow-none">
+    <!-- Заголовок панели -->
+    <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+      <div>
+        <h2 class="text-base font-semibold text-slate-900">Панель управления</h2>
+        <p id="active-scene-subtitle" class="text-xs text-slate-500">Сценарий: Вечерний уют • 4 зоны</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <span class="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 text-[11px] font-medium border border-emerald-200/70">Онлайн</span>
+        <button id="close-drawer-btn" type="button" class="lg:hidden p-1.5 rounded-xl hover:bg-slate-100 text-slate-500 text-sm">✕</button>
+      </div>
+    </div>
+
+    <!-- Вкладки комнат -->
+    <div class="px-5 pt-3 pb-2 border-b border-slate-100">
+      <div id="room-tabs" class="grid grid-cols-4 gap-1.5 bg-slate-100 p-1 rounded-2xl">
+        <button data-room="living" class="room-tab py-1.5 px-2 rounded-xl text-xs font-medium bg-white text-slate-900 shadow-sm transition">Гостиная</button>
+        <button data-room="kitchen" class="room-tab py-1.5 px-2 rounded-xl text-xs font-medium text-slate-600 hover:text-slate-900 transition">Кухня</button>
+        <button data-room="bedroom" class="room-tab py-1.5 px-2 rounded-xl text-xs font-medium text-slate-600 hover:text-slate-900 transition">Спальня</button>
+        <button data-room="hallway" class="room-tab py-1.5 px-2 rounded-xl text-xs font-medium text-slate-600 hover:text-slate-900 transition">Прихожая</button>
+      </div>
+    </div>
+
+    <!-- Прокручиваемый контент -->
+    <div class="flex-1 overflow-y-auto panel-scroll px-5 py-4 space-y-5">
+
+      <!-- Сенсоры выбранной комнаты -->
+      <section class="grid grid-cols-3 gap-2.5">
+        <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200/70">
+          <div class="text-[11px] text-slate-500">Температура</div>
+          <div id="sensor-temp" class="text-lg font-semibold text-slate-900 mt-0.5">22.5°C</div>
+        </div>
+        <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200/70">
+          <div class="text-[11px] text-slate-500">Влажность</div>
+          <div id="sensor-humidity" class="text-lg font-semibold text-slate-900 mt-0.5">46%</div>
+        </div>
+        <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200/70">
+          <div class="text-[11px] text-slate-500">CO₂</div>
+          <div id="sensor-co2" class="text-lg font-semibold text-slate-900 mt-0.5">480 ppm</div>
+        </div>
+      </section>
+
+      <!-- Статус движения и двери -->
+      <section class="flex items-center justify-between p-3.5 rounded-2xl bg-slate-50/90 border border-slate-200/70">
+        <div class="flex items-center gap-3">
+          <div id="motion-dot" class="w-2.5 h-2.5 rounded-full bg-amber-500"></div>
+          <div>
+            <div class="text-xs font-semibold text-slate-800" id="motion-status">Движение зафиксировано</div>
+            <div class="text-[11px] text-slate-500" id="door-status">Дверь: закрыта</div>
+          </div>
+        </div>
+        <button id="toggle-room-door" type="button" class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-medium text-slate-800 hover:bg-slate-100 transition">
+          Открыть дверь
+        </button>
+      </section>
+
+      <!-- Освещение комнаты -->
+      <section class="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-xs space-y-3.5">
+        <div class="flex items-center justify-between">
+          <div>
+            <h3 class="text-sm font-semibold text-slate-900">Освещение</h3>
+            <p class="text-xs text-slate-500">Главный и комнатный переключатели</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="master-light-panel-btn" type="button" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-900 text-white hover:bg-slate-800 transition">
+              Все: ON
+            </button>
+            <label class="relative inline-flex items-center cursor-pointer">
+              <input id="light-toggle" type="checkbox" class="sr-only peer" checked />
+              <div class="w-11 h-6 bg-slate-200 rounded-full peer peer-checked:bg-slate-900 transition-colors after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:after:translate-x-5"></div>
+            </label>
+          </div>
+        </div>
+
+        <div class="space-y-1">
+          <div class="flex justify-between text-xs">
+            <span class="text-slate-600">Яркость</span>
+            <span id="brightness-val" class="font-medium text-slate-900">80%</span>
+          </div>
+          <input id="brightness-slider" type="range" min="10" max="100" value="80" class="smart-slider" />
+        </div>
+
+        <div class="space-y-1">
+          <div class="flex justify-between text-xs">
+            <span class="text-slate-600">Теплота света</span>
+            <span id="warmth-val" class="font-medium text-slate-900">2900K (Тёплый)</span>
+          </div>
+          <input id="warmth-slider" type="range" min="2200" max="5500" step="100" value="2900" class="smart-slider" />
+        </div>
+      </section>
+
+      <!-- Климат и вентиляция -->
+      <section class="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-xs space-y-3.5">
+        <div class="flex items-center justify-between">
+          <div>
+            <h3 class="text-sm font-semibold text-slate-900">Климат и вентиляция</h3>
+            <p class="text-xs text-slate-500">Температура по умолчанию 27°C • потоки 3D</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="master-vent-panel-btn" type="button" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-sky-600 text-white hover:bg-sky-700 transition">
+              Вент: ON
+            </button>
+            <label class="relative inline-flex items-center cursor-pointer">
+              <input id="ac-toggle" type="checkbox" class="sr-only peer" checked />
+              <div class="w-11 h-6 bg-slate-200 rounded-full peer peer-checked:bg-sky-600 transition-colors after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:after:translate-x-5"></div>
+            </label>
+          </div>
+        </div>
+
+        <div class="bg-slate-50 p-3 rounded-xl border border-slate-200/60 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-medium text-slate-700">Целевая температура</span>
+            <div class="flex items-center gap-2">
+              <button id="temp-minus" type="button" class="w-8 h-8 rounded-lg bg-white border border-slate-200 text-slate-800 font-semibold hover:bg-slate-100 active:scale-95 transition">−</button>
+              <span id="target-temp-val" class="w-12 text-center text-sm font-semibold text-slate-900">27°C</span>
+              <button id="temp-plus" type="button" class="w-8 h-8 rounded-lg bg-white border border-slate-200 text-slate-800 font-semibold hover:bg-slate-100 active:scale-95 transition">+</button>
+            </div>
+          </div>
+          <input id="temp-slider" type="range" min="16" max="32" value="27" class="smart-slider" />
+        </div>
+
+        <div class="flex items-center justify-between gap-2">
+          <button id="fan-toggle" type="button" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-sky-50 text-sky-700 border border-sky-200 hover:bg-sky-100 transition">
+            Вентиляция: ON
+          </button>
+          <div class="flex items-center gap-1 bg-slate-100 p-1 rounded-xl">
+            <button data-vent-speed="low" class="vent-speed-btn px-2 py-1 rounded-lg text-[11px] font-medium text-slate-600 transition">1x</button>
+            <button data-vent-speed="med" class="vent-speed-btn px-2 py-1 rounded-lg text-[11px] font-medium bg-white text-slate-900 shadow-xs transition">2x</button>
+            <button data-vent-speed="high" class="vent-speed-btn px-2 py-1 rounded-lg text-[11px] font-medium text-slate-600 transition">3x</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Дверь с PIN-кодом -->
+      <section class="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-xs space-y-3">
+        <div class="flex items-center justify-between">
+          <div>
+            <h3 class="text-sm font-semibold text-slate-900">Дверь с PIN-кодом</h3>
+            <p id="pin-status-text" class="text-xs text-slate-500">Статус: ЗАКРЫТА / ЗАБЛОКИРОВАНА</p>
+          </div>
+          <button id="lock-door-btn" type="button" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-800 transition">
+            Закрыть
+          </button>
+        </div>
+
+        <div class="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50 border border-slate-200/70">
+          <span class="text-xs text-slate-500">Ввод PIN:</span>
+          <span id="pin-display" class="font-mono text-base tracking-[0.35em] font-semibold text-slate-900">••••</span>
+        </div>
+
+        <p id="pin-feedback" class="text-xs font-medium text-slate-500 min-h-[1rem]">По умолчанию: 1234</p>
+
+        <div class="grid grid-cols-3 gap-1.5">
+          <button type="button" data-pin-key="1" class="pin-key py-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200/70 text-sm font-semibold text-slate-900 active:scale-95 transition">1</button>
+          <button type="button" data-pin-key="2" class="pin-key py-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200/70 text-sm font-semibold text-slate-900 active:scale-95 transition">2</button>
+          <button type="button" data-pin-key="3" class="pin-key py-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200/70 text-sm font-semibold text-slate-900 active:scale-95 transition">3</button>
+          <button type="button" data-pin-key="4" class="pin-key py-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200/70 text-sm font-semibold text-slate-900 active:scale-95 transition">4</button>
+          <button type="button" data-pin-key="5" class="pin-key py-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200/70 text-sm font-semibold text-slate-900 active:scale-95 transition">5</button>
+          <button type="button" data-pin-key="6" class="pin-key py-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200/70 text-sm font-semibold text-slate-900 active:scale-95 transition">6</button>
+          <button type="button" data-pin-key="7" class="pin-key py-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200/70 text-sm font-semibold text-slate-900 active:scale-95 transition">7</button>
+          <button type="button" data-pin-key="8" class="pin-key py-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200/70 text-sm font-semibold text-slate-900 active:scale-95 transition">8</button>
+          <button type="button" data-pin-key="9" class="pin-key py-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200/70 text-sm font-semibold text-slate-900 active:scale-95 transition">9</button>
+          <button type="button" id="pin-clear-btn" class="py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700 transition">Сброс</button>
+          <button type="button" data-pin-key="0" class="pin-key py-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200/70 text-sm font-semibold text-slate-900 active:scale-95 transition">0</button>
+          <button type="button" id="pin-submit-btn" class="py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-xs font-semibold text-white transition">OK</button>
+        </div>
+
+        <div class="flex items-center gap-2 pt-1">
+          <input id="new-pin-input" type="password" inputmode="numeric" maxlength="4" placeholder="Новый PIN (4 цифры)" class="flex-1 px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-mono focus:outline-none focus:border-slate-900" />
+          <button id="save-pin-btn" type="button" class="px-3 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-medium hover:bg-slate-800 transition">Сменить</button>
+          <button id="reset-pin-btn" type="button" class="px-2.5 py-1.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-medium hover:bg-slate-200 transition">1234</button>
+        </div>
+      </section>
+
+      <!-- Журнал событий -->
+      <section class="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-xs space-y-2.5">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-semibold text-slate-900">Журнал событий</h3>
+          <button id="clear-log-btn" type="button" class="text-[11px] text-slate-400 hover:text-slate-700 transition">Очистить</button>
+        </div>
+        <ul id="event-log" class="space-y-1.5 max-h-40 overflow-y-auto panel-scroll text-xs"></ul>
+      </section>
+    </div>
+  </aside>
+
+  <!-- Затемнение для мобильного drawer -->
+  <div id="drawer-backdrop" class="fixed inset-0 bg-slate-900/30 backdrop-blur-xs z-20 hidden lg:hidden"></div>
+
+  <script>
+      const STORAGE_KEY = 'smart_home_3d_state_v1';
+
+      const state = {
+        activeRoom: 'living',
+        sceneMode: 'evening',
+        masterLight: true,
+        masterVent: true,
+        ventSpeed: 'med',
+        frontDoorOpen: false,
+        cutawayWalls: true,
+        pinCode: '1234',
+        pinInput: '',
+        failedAttempts: 0,
+        lockoutUntil: 0,
+        rooms: {
+          living: {
+            name: 'Гостиная',
+            lightOn: true,
+            brightness: 80,
+            warmth: 2900,
+            acOn: true,
+            targetTemp: 27,
+            currentTemp: 27.0,
+            humidity: 46,
+            co2: 480,
+            motion: true,
+            fanOn: true,
+            doorOpen: false,
+            center: [-2.6, 0, 1.4],
+            camPos: [-8.5, 6.2, 8.8],
+            camTarget: [-2.2, 0.8, 1.2]
+          },
+          kitchen: {
+            name: 'Кухня',
+            lightOn: true,
+            brightness: 90,
+            warmth: 3600,
+            acOn: true,
+            targetTemp: 27,
+            currentTemp: 27.0,
+            humidity: 51,
+            co2: 520,
+            motion: false,
+            fanOn: true,
+            doorOpen: false,
+            center: [2.8, 0, 1.4],
+            camPos: [8.8, 6.0, 8.5],
+            camTarget: [2.4, 0.8, 1.2]
+          },
+          bedroom: {
+            name: 'Спальня',
+            lightOn: true,
+            brightness: 55,
+            warmth: 2600,
+            acOn: true,
+            targetTemp: 27,
+            currentTemp: 27.0,
+            humidity: 44,
+            co2: 430,
+            motion: false,
+            fanOn: true,
+            doorOpen: false,
+            center: [2.8, 0, -2.6],
+            camPos: [9.0, 5.8, -8.5],
+            camTarget: [2.5, 0.7, -2.5]
+          },
+          hallway: {
+            name: 'Прихожая',
+            lightOn: true,
+            brightness: 70,
+            warmth: 3200,
+            acOn: false,
+            targetTemp: 27,
+            currentTemp: 27.0,
+            humidity: 48,
+            co2: 460,
+            motion: true,
+            fanOn: false,
+            doorOpen: false,
+            center: [-2.6, 0, -2.6],
+            camPos: [-8.8, 5.8, -8.2],
+            camTarget: [-2.5, 0.7, -2.5]
+          }
+        }
+      };
+
+      function saveState() {
+        try {
+          const payload = {
+            activeRoom: state.activeRoom,
+            sceneMode: state.sceneMode,
+            masterLight: state.masterLight,
+            masterVent: state.masterVent,
+            ventSpeed: state.ventSpeed,
+            frontDoorOpen: state.frontDoorOpen,
+            cutawayWalls: state.cutawayWalls,
+            pinCode: state.pinCode,
+            failedAttempts: state.failedAttempts,
+            lockoutUntil: state.lockoutUntil,
+            rooms: state.rooms
+          };
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+        } catch (_) {
+          // Игнорируем ошибки квоты/приватного режима
+        }
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return;
+          const saved = JSON.parse(raw);
+          Object.assign(state, {
+            activeRoom: saved.activeRoom || state.activeRoom,
+            sceneMode: saved.sceneMode || state.sceneMode,
+            masterLight: saved.masterLight !== undefined ? saved.masterLight : true,
+            masterVent: saved.masterVent !== undefined ? saved.masterVent : true,
+            ventSpeed: saved.ventSpeed || 'med',
+            frontDoorOpen: Boolean(saved.frontDoorOpen),
+            cutawayWalls: saved.cutawayWalls !== undefined ? saved.cutawayWalls : true,
+            pinCode: /^\d{4}$/.test(saved.pinCode) ? saved.pinCode : '1234',
+            failedAttempts: Number(saved.failedAttempts) || 0,
+            lockoutUntil: Number(saved.lockoutUntil) || 0
+          });
+          if (saved.rooms) {
+            Object.keys(state.rooms).forEach((k) => {
+              if (saved.rooms[k]) {
+                Object.assign(state.rooms[k], saved.rooms[k]);
+              }
+            });
+          }
+        } catch (_) {
+          // Игнорируем повреждённый JSON
+        }
+      }
+
+      // =========================================================================
+      // 3. ИНИЦИАЛИЗАЦИЯ THREE.JS СЦЕНЫ
+      // =========================================================================
+      const container = document.getElementById('scene-container');
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color('#eef2f7');
+      scene.fog = new THREE.Fog('#eef2f7', 22, 48);
+
+      const camera = new THREE.PerspectiveCamera(44, container.clientWidth / Math.max(1, container.clientHeight), 0.1, 100);
+      camera.position.set(...CAM_PRESETS.overview.pos);
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.setSize(container.clientWidth, container.clientHeight);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.08;
+      container.appendChild(renderer.domElement);
+
+      const controls = new THREE.OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.06;
+      controls.maxPolarAngle = Math.PI / 2 - 0.06;
+      controls.minDistance = 4.5;
+      controls.maxDistance = 26;
+      controls.target.set(...CAM_PRESETS.overview.target);
+
+      // Плавный переход камеры
+      let camTransition = null;
+      function flyToCamera(pos, target) {
+        camTransition = {
+          endPos: new THREE.Vector3(...pos),
+          endTarget: new THREE.Vector3(...target),
+          progress: 0
+        };
+      }
+
+      // Базовое освещение
+      const hemiLight = new THREE.HemisphereLight('#ffffff', '#cbd5e1', 0.85);
+      scene.add(hemiLight);
+
+      const dirLight = new THREE.DirectionalLight('#fff7ed', 1.1);
+      dirLight.position.set(10, 16, 12);
+      dirLight.castShadow = true;
+      dirLight.shadow.mapSize.set(2048, 2048);
+      dirLight.shadow.camera.near = 2;
+      dirLight.shadow.camera.far = 45;
+      const d = 11;
+      dirLight.shadow.camera.left = -d;
+      dirLight.shadow.camera.right = d;
+      dirLight.shadow.camera.top = d;
+      dirLight.shadow.camera.bottom = -d;
+      dirLight.shadow.bias = -0.0005;
+      scene.add(dirLight);
+
+      // Основание участка / терраса
+      const groundGeo = new THREE.BoxGeometry(18, 0.35, 14);
+      const groundMat = new THREE.MeshStandardMaterial({ color: '#e2e8f0', roughness: 0.92 });
+      const ground = new THREE.Mesh(groundGeo, groundMat);
+      ground.position.set(0, -0.32, 0);
+      ground.receiveShadow = true;
+      scene.add(ground);
+
+      // Материалы архитектуры
+      const wallMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.75, metalness: 0.02 });
+      const outerWallMat = new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.8 });
+      const woodFloorMat = new THREE.MeshStandardMaterial({ color: '#dfd3c3', roughness: 0.65 });
+      const tileFloorMat = new THREE.MeshStandardMaterial({ color: '#e8eef3', roughness: 0.35 });
+      const darkWoodMat = new THREE.MeshStandardMaterial({ color: '#8b6f5c', roughness: 0.6 });
+      const fabricMat = new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.9 });
+      const accentMat = new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.5 });
+
+      const houseGroup = new THREE.Group();
+      scene.add(houseGroup);
+
+      // Плита пола
+      const slab = new THREE.Mesh(new THREE.BoxGeometry(11.4, 0.3, 9.2), new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.85 }));
+      slab.position.set(0, -0.1, 0);
+      slab.receiveShadow = true;
+      houseGroup.add(slab);
+
+      // Покрытия комнат (также служат зонами клика)
+      const clickableMeshes = [];
+      const roomHighlightMeshes = {};
+
+      function addRoomFloor(key, x, z, w, d, mat) {
+        const floor = new THREE.Mesh(new THREE.BoxGeometry(w, 0.06, d), mat);
+        floor.position.set(x, 0.08, z);
+        floor.receiveShadow = true;
+        floor.userData.roomKey = key;
+        houseGroup.add(floor);
+        clickableMeshes.push(floor);
+
+        // Тонкая рамка подсветки выбранной комнаты
+        const borderGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(w - 0.12, 0.09, d - 0.12));
+        const borderMat = new THREE.LineBasicMaterial({ color: 0x0f172a, transparent: true, opacity: 0.25 });
+        const border = new THREE.LineSegments(borderGeo, borderMat);
+        border.position.set(x, 0.1, z);
+        houseGroup.add(border);
+        roomHighlightMeshes[key] = borderMat;
+      }
+
+      addRoomFloor('living',  -2.8,  2.1, 5.4, 4.6, woodFloorMat);
+      addRoomFloor('kitchen',  2.8,  2.1, 5.4, 4.6, tileFloorMat);
+      addRoomFloor('bedroom',  2.8, -2.1, 5.4, 4.6, woodFloorMat);
+      addRoomFloor('hallway', -2.8, -2.1, 5.4, 4.6, tileFloorMat);
+
+      // Стены (разрезная архитектура: задние и перегородки высокие, передние низкие)
+      const cutawayParts = [];
+      function addWall(x, z, w, h, d, isCutaway = false, mat = wallMat) {
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+        mesh.position.set(x, h / 2 + 0.08, z);
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        houseGroup.add(mesh);
+        if (isCutaway) {
+          cutawayParts.push({ mesh, fullH: h, lowH: 0.55, zPos: z, xPos: x, w, d });
+        }
+        return mesh;
+      }
+
+      // Внутренние перегородки
+      addWall(0, 0, 0.22, 2.5, 9.0, false);
+      addWall(-5.5, 0, 0.22, 2.5, 0.1, false); // якорь
+      addWall(-2.8, 0, 3.6, 2.5, 0.22, false);
+      addWall(2.8, 0, 3.6, 2.5, 0.22, false);
+
+      // Задние стены (высокие)
+      addWall(0, -4.45, 11.3, 2.5, 0.24, false, outerWallMat);
+      // Боковые стены (высокие)
+      addWall(-5.55, 0, 0.24, 2.5, 9.1, false, outerWallMat);
+      addWall(5.55, 0, 0.24, 2.5, 9.1, false, outerWallMat);
+
+      // Передняя стена (с поддержкой режима "Разрез")
+      addWall(-2.8, 4.45, 5.4, 2.5, 0.24, true, outerWallMat);
+      addWall(2.8, 4.45, 5.4, 2.5, 0.24, true, outerWallMat);
+
+      // Анимированные двери (шарниры)
+      const doorPivots = {};
+      function createDoor(key, x, z, width, rotY = 0) {
+        const pivot = new THREE.Group();
+        pivot.position.set(x, 0.08, z);
+        pivot.rotation.y = rotY;
+        const leaf = new THREE.Mesh(
+          new THREE.BoxGeometry(width, 2.05, 0.08),
+          new THREE.MeshStandardMaterial({ color: '#a3846a', roughness: 0.55 })
+        );
+        leaf.position.set(width / 2, 1.025, 0);
+        leaf.castShadow = true;
+        pivot.add(leaf);
+        houseGroup.add(pivot);
+        doorPivots[key] = pivot;
+      }
+
+      // Входная дверь в прихожей
+      createDoor('front', -4.2, -4.33, 1.05, 0);
+      // Двери комнат
+      createDoor('living', -1.0, 0.12, 0.9, 0);
+      createDoor('kitchen', 1.0, 0.12, 0.9, 0);
+      createDoor('bedroom', 1.0, -0.12, 0.9, Math.PI);
+      createDoor('hallway', -1.0, -0.12, 0.9, Math.PI);
+
+      // =========================================================================
+      // 4. МЕБЕЛЬ, ВЕНТИЛЯТОРЫ, КОНДИЦИОНЕРЫ И ПОТОЛОЧНЫЕ СВЕТИЛЬНИКИ
+      // =========================================================================
+      const roomVisuals = {};
+
+      function createRoomSystems(key, x, z, hasFan = false) {
+        // Потолочный светильник
+        const lampGroup = new THREE.Group();
+        lampGroup.position.set(x, 2.38, z);
+        const bulbMat = new THREE.MeshStandardMaterial({
+          color: '#fffbeb',
+          emissive: '#ffcf87',
+          emissiveIntensity: 1.5,
+          roughness: 0.2
+        });
+        const bulb = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.34, 0.12, 20), bulbMat);
+        lampGroup.add(bulb);
+        houseGroup.add(lampGroup);
+
+        const pointLight = new THREE.PointLight('#ffd29d', 2.2, 10, 1.6);
+        pointLight.position.set(x, 2.15, z);
+        pointLight.castShadow = true;
+        pointLight.shadow.mapSize.set(512, 512);
+        pointLight.shadow.bias = -0.001;
+        houseGroup.add(pointLight);
+
+        // Внутренний блок кондиционера на стене
+        const acGroup = new THREE.Group();
+        acGroup.position.set(x, 2.02, z < 0 ? z + 2.12 : z - 2.12);
+        const acBody = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.28, 0.24), new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.35 }));
+        const acStripMat = new THREE.MeshStandardMaterial({ color: '#38bdf8', emissive: '#0ea5e9', emissiveIntensity: 0.6 });
+        const acStrip = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.03, 0.25), acStripMat);
+        acStrip.position.y = -0.08;
+        acGroup.add(acBody, acStrip);
+        houseGroup.add(acGroup);
+
+        // Цветовая подсветка климата в 3D-сцене
+        const climateGlowMat = new THREE.MeshBasicMaterial({
+          color: '#fb923c',
+          transparent: true,
+          opacity: 0.14,
+          side: THREE.DoubleSide,
+          depthWrite: false
+        });
+        const climateGlow = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 3.6), climateGlowMat);
+        climateGlow.rotation.x = -Math.PI / 2;
+        climateGlow.position.set(x, 0.13, z);
+        houseGroup.add(climateGlow);
+
+        // Частицы воздушного потока вентиляции
+        const airflowParticles = [];
+        const particleGeo = new THREE.SphereGeometry(0.045, 8, 8);
+        for (let i = 0; i < 12; i++) {
+          const pMat = new THREE.MeshBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.7 });
+          const p = new THREE.Mesh(particleGeo, pMat);
+          p.position.set(x + (Math.random() - 0.5) * 2.2, 1.8, z + (Math.random() - 0.5) * 2.2);
+          p.userData = {
+            baseX: x,
+            baseZ: z,
+            phase: Math.random() * Math.PI * 2,
+            radius: 0.4 + Math.random() * 1.1,
+            speed: 0.7 + Math.random() * 0.6
+          };
+          houseGroup.add(p);
+          airflowParticles.push(p);
+        }
+
+        // Потолочный вентилятор (всегда доступен для анимации лопастей)
+        const fanRotor = new THREE.Group();
+        fanRotor.position.set(x, 2.22, z);
+        const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.1, 14), accentMat);
+        fanRotor.add(hub);
+        for (let i = 0; i < 4; i++) {
+          const blade = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.025, 0.14), darkWoodMat);
+          blade.rotation.y = (i * Math.PI) / 2;
+          blade.position.set(Math.cos((i * Math.PI) / 2) * 0.42, 0, Math.sin((i * Math.PI) / 2) * 0.42);
+          fanRotor.add(blade);
+        }
+        houseGroup.add(fanRotor);
+
+        roomVisuals[key] = { pointLight, bulbMat, acStripMat, climateGlowMat, airflowParticles, fanRotor };
+      }
+          houseGroup.add(fanRotor);
+        }
+
+        roomVisuals[key] = { pointLight, bulbMat, acStripMat, fanRotor };
+      }
+
+      createRoomSystems('living',  -2.8,  2.1, true);
+      createRoomSystems('kitchen',  2.8,  2.1, true);
+      createRoomSystems('bedroom',  2.8, -2.1, false);
+      createRoomSystems('hallway', -2.8, -2.1, false);
+
+      // Мебель — Гостиная
+      const sofa = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.55, 0.85), fabricMat);
+      sofa.position.set(-2.8, 0.38, 3.3);
+      sofa.castShadow = true;
+      houseGroup.add(sofa);
+      const coffeeTable = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.32, 0.65), darkWoodMat);
+      coffeeTable.position.set(-2.8, 0.26, 2.15);
+      coffeeTable.castShadow = true;
+      houseGroup.add(coffeeTable);
+      const tvStand = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.38, 0.35), accentMat);
+      tvStand.position.set(-2.8, 0.29, 0.7);
+      tvStand.castShadow = true;
+      houseGroup.add(tvStand);
+
+      // Мебель — Кухня
+      const counter = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.85, 0.68), wallMat);
+      counter.position.set(2.8, 0.53, 3.65);
+      counter.castShadow = true;
+      houseGroup.add(counter);
+      const island = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.85, 0.9), darkWoodMat);
+      island.position.set(2.8, 0.53, 2.05);
+      island.castShadow = true;
+      houseGroup.add(island);
+
+      // Мебель — Спальня
+      const bed = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.42, 2.3), fabricMat);
+      bed.position.set(3.2, 0.32, -2.3);
+      bed.castShadow = true;
+      houseGroup.add(bed);
+      const headboard = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.95, 0.16), darkWoodMat);
+      headboard.position.set(3.2, 0.58, -3.45);
+      headboard.castShadow = true;
+      houseGroup.add(headboard);
+
+      // Мебель — Прихожая
+      const bench = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.42, 0.45), darkWoodMat);
+      bench.position.set(-3.3, 0.32, -1.3);
+      bench.castShadow = true;
+      houseGroup.add(bench);
+
+      // =========================================================================
+      // 5. RAYCASTING (КЛИК ПО КОМНАТЕ В 3D)
+      // =========================================================================
+      const raycaster = new THREE.Raycaster();
+      const pointer = new THREE.Vector2();
+      let pointerDownPos = { x: 0, y: 0 };
+
+      renderer.domElement.addEventListener('pointerdown', (e) => {
+        pointerDownPos = { x: e.clientX, y: e.clientY };
+      });
+
+      renderer.domElement.addEventListener('pointerup', (e) => {
+        const dist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+        if (dist > 6) return; // Игнорируем перетаскивание камеры
+
+        const rect = renderer.domElement.getBoundingClientRect();
+        pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+
+        raycaster.setFromCamera(pointer, camera);
+        const hits = raycaster.intersectObjects(clickableMeshes, false);
+        if (hits.length > 0) {
+          const key = hits[0].object.userData.roomKey;
+          if (key) {
+            selectRoom(key, true);
+          }
+        }
+      });
+
+      // =========================================================================
+      // 6. СИНХРОНИЗАЦИЯ СОСТОЯНИЯ, СЦЕНАРИЕВ И UI
+      // =========================================================================
+      function syncVisuals() {
+        const now = Date.now();
+        const isLockedOut = state.lockoutUntil > now;
+
+        Object.keys(state.rooms).forEach((key) => {
+          const r = state.rooms[key];
+          const v = roomVisuals[key];
+          const color = kelvinToColor(r.warmth);
+          const effectiveLight = state.masterLight && r.lightOn;
+
+          if (effectiveLight) {
+            const intensity = (r.brightness / 100) * 3.1;
+            v.pointLight.color.copy(color);
+            v.pointLight.intensity = intensity;
+            v.bulbMat.color.copy(color);
+            v.bulbMat.emissive.copy(color);
+            v.bulbMat.emissiveIntensity = (r.brightness / 100) * 1.8;
+          } else {
+            v.pointLight.intensity = 0;
+            v.bulbMat.emissiveIntensity = 0;
+          }
+
+          v.acStripMat.emissiveIntensity = r.acOn ? 0.9 : 0;
+          const climateColor = r.targetTemp >= 26 ? '#fb923c' : r.targetTemp <= 21 ? '#38bdf8' : '#34d399';
+          v.acStripMat.color.set(climateColor);
+          v.climateGlowMat.color.set(climateColor);
+          v.climateGlowMat.opacity = r.acOn ? 0.16 : 0.03;
+
+          const ventActive = state.masterVent && r.fanOn;
+          v.airflowParticles.forEach((p) => {
+            p.visible = ventActive;
+          });
+
+          // Подсветка выбранной комнаты
+          const hMat = roomHighlightMeshes[key];
+          if (hMat) {
+            hMat.color.set(key === state.activeRoom ? 0x0f172a : 0x94a3b8);
+            hMat.opacity = key === state.activeRoom ? 0.85 : 0.25;
+          }
+        });
+
+        // Главные переключатели
+        document.getElementById('master-light-label').textContent = state.masterLight ? 'ON' : 'OFF';
+        document.getElementById('master-vent-label').textContent = state.masterVent ? 'ON' : 'OFF';
+        document.getElementById('master-light-panel-btn').textContent = `Все: ${state.masterLight ? 'ON' : 'OFF'}`;
+        document.getElementById('master-vent-panel-btn').textContent = `Вент: ${state.masterVent ? 'ON' : 'OFF'}`;
+
+        // Скорость вентиляции
+        document.querySelectorAll('.vent-speed-btn').forEach((btn) => {
+          const active = btn.dataset.ventSpeed === state.ventSpeed;
+          btn.className = active
+            ? 'vent-speed-btn px-2 py-1 rounded-lg text-[11px] font-medium bg-white text-slate-900 shadow-xs transition'
+            : 'vent-speed-btn px-2 py-1 rounded-lg text-[11px] font-medium text-slate-600 transition';
+        });
+
+        // Обновление вкладок
+        document.querySelectorAll('.room-tab').forEach((btn) => {
+          const isActive = btn.dataset.room === state.activeRoom;
+          btn.className = isActive
+            ? 'room-tab py-1.5 px-2 rounded-xl text-xs font-medium bg-white text-slate-900 shadow-sm transition'
+            : 'room-tab py-1.5 px-2 rounded-xl text-xs font-medium text-slate-600 hover:text-slate-900 transition';
+        });
+
+        const room = state.rooms[state.activeRoom];
+        document.getElementById('sensor-temp').textContent = `${room.currentTemp.toFixed(1)}°C`;
+        document.getElementById('sensor-humidity').textContent = `${room.humidity}%`;
+        document.getElementById('sensor-co2').textContent = `${room.co2} ppm`;
+
+        const motionDot = document.getElementById('motion-dot');
+        const motionStatus = document.getElementById('motion-status');
+        motionDot.className = `w-2.5 h-2.5 rounded-full ${room.motion ? 'bg-amber-500' : 'bg-slate-300'}`;
+        motionStatus.textContent = room.motion ? 'Движение зафиксировано' : 'Движения нет';
+
+        document.getElementById('door-status').textContent = `Дверь: ${room.doorOpen ? 'открыта' : 'закрыта'}`;
+        document.getElementById('toggle-room-door').textContent = room.doorOpen ? 'Закрыть дверь' : 'Открыть дверь';
+
+        document.getElementById('light-toggle').checked = room.lightOn;
+        document.getElementById('brightness-slider').value = room.brightness;
+        document.getElementById('brightness-val').textContent = `${room.brightness}%`;
+        document.getElementById('warmth-slider').value = room.warmth;
+        const warmthLabel = room.warmth < 3000 ? 'Тёплый' : room.warmth < 4300 ? 'Нейтральный' : 'Холодный';
+        document.getElementById('warmth-val').textContent = `${room.warmth}K (${warmthLabel})`;
+
+        document.getElementById('ac-toggle').checked = room.acOn;
+        document.getElementById('target-temp-val').textContent = `${room.targetTemp}°C`;
+        document.getElementById('temp-slider').value = room.targetTemp;
+
+        const fanBtn = document.getElementById('fan-toggle');
+        const roomVentActive = state.masterVent && room.fanOn;
+        fanBtn.textContent = `Вентиляция: ${roomVentActive ? 'ON' : 'OFF'}`;
+        fanBtn.className = roomVentActive
+          ? 'px-3 py-1.5 rounded-xl text-xs font-medium bg-sky-50 text-sky-700 border border-sky-200 hover:bg-sky-100 transition'
+          : 'px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-100 text-slate-600 border border-slate-200 hover:bg-slate-200 transition';
+
+        const doorStatusLabel = state.frontDoorOpen ? 'ОТКРЫТА / РАЗБЛОКИРОВАНА' : 'ЗАКРЫТА / ЗАБЛОКИРОВАНА';
+        document.getElementById('front-door-label').textContent = state.frontDoorOpen ? 'ОТКРЫТА' : 'ЗАКРЫТА';
+        document.getElementById('pin-status-text').textContent = `Статус: ${doorStatusLabel}`;
+        document.getElementById('cutaway-label').textContent = state.cutawayWalls ? 'Разрез' : 'Полные';
+
+        // PIN-дисплей и блокировка
+        const masked = '•'.repeat(state.pinInput.length).padEnd(4, '·');
+        document.getElementById('pin-display').textContent = masked;
+        const feedback = document.getElementById('pin-feedback');
+        if (isLockedOut) {
+          const left = Math.ceil((state.lockoutUntil - now) / 1000);
+          feedback.textContent = `Блокировка: повторите через ${left} сек`;
+          feedback.className = 'text-xs font-semibold text-rose-600 min-h-[1rem]';
+        }
+        document.querySelectorAll('.pin-key, #pin-submit-btn').forEach((btn) => {
+          btn.disabled = isLockedOut;
+          btn.classList.toggle('opacity-50', isLockedOut);
+        });
+
+        saveState();
+      }
+      function toggleMasterLight() {
+        state.masterLight = !state.masterLight;
+        syncVisuals();
+        addLog(`Главный свет: ${state.masterLight ? 'ON' : 'OFF'}`);
+        showToast(`Свет ${state.masterLight ? 'ON' : 'OFF'}`);
+      }
+
+      function toggleMasterVent() {
+        state.masterVent = !state.masterVent;
+        syncVisuals();
+        addLog(`Главная вентиляция: ${state.masterVent ? 'ON' : 'OFF'}`);
+        showToast(`Вентиляция ${state.masterVent ? 'ON' : 'OFF'}`);
+      }
+
+      document.getElementById('master-light-btn').addEventListener('click', toggleMasterLight);
+      document.getElementById('master-light-panel-btn').addEventListener('click', toggleMasterLight);
+      document.getElementById('master-vent-btn').addEventListener('click', toggleMasterVent);
+      document.getElementById('master-vent-panel-btn').addEventListener('click', toggleMasterVent);
+
+      document.querySelectorAll('.vent-speed-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.ventSpeed = btn.dataset.ventSpeed;
+          syncVisuals();
+          addLog(`Скорость вентиляции: ${state.ventSpeed}`);
+        });
+      });
+
+      document.getElementById('temp-slider').addEventListener('input', (e) => {
+        state.rooms[state.activeRoom].targetTemp = Number(e.target.value);
+        syncVisuals();
+      });
+
+      // Логика PIN-кода двери
+      function submitPin() {
+        const now = Date.now();
+        if (state.lockoutUntil > now) return;
+        const feedback = document.getElementById('pin-feedback');
+
+        if (state.pinInput === state.pinCode) {
+          state.failedAttempts = 0;
+          state.pinInput = '';
+          state.frontDoorOpen = true;
+          feedback.textContent = 'Верный PIN — дверь разблокирована';
+          feedback.className = 'text-xs font-semibold text-emerald-600 min-h-[1rem]';
+          addLog('Дверь открыта по верному PIN-коду');
+          showToast('Дверь ОТКРЫТА');
+        } else {
+          state.failedAttempts += 1;
+          state.pinInput = '';
+          if (state.failedAttempts >= 3) {
+            state.lockoutUntil = now + 30000;
+            state.failedAttempts = 0;
+            feedback.textContent = '3 ошибки! Авто-блокировка на 30 сек';
+            feedback.className = 'text-xs font-semibold text-rose-600 min-h-[1rem]';
+            addLog('Дверь заблокирована на 30 сек после 3 ошибок PIN');
+          } else {
+            feedback.textContent = `Неверный PIN (${state.failedAttempts}/3)`;
+            feedback.className = 'text-xs font-semibold text-rose-600 min-h-[1rem]';
+            addLog(`Неудачная попытка ввода PIN (${state.failedAttempts}/3)`);
+          }
+        }
+        syncVisuals();
+      }
+
+      document.querySelectorAll('.pin-key').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          if (Date.now() < state.lockoutUntil || state.pinInput.length >= 4) return;
+          state.pinInput += btn.dataset.pinKey;
+          syncVisuals();
+          if (state.pinInput.length === 4) submitPin();
+        });
+      });
+
+      document.getElementById('pin-clear-btn').addEventListener('click', () => {
+        state.pinInput = '';
+        document.getElementById('pin-feedback').textContent = 'Ввод сброшен';
+        document.getElementById('pin-feedback').className = 'text-xs font-medium text-slate-500 min-h-[1rem]';
+        syncVisuals();
+      });
+
+      document.getElementById('pin-submit-btn').addEventListener('click', submitPin);
+
+      document.getElementById('lock-door-btn').addEventListener('click', () => {
+        state.frontDoorOpen = false;
+        state.pinInput = '';
+        document.getElementById('pin-feedback').textContent = 'Дверь закрыта и заблокирована';
+        document.getElementById('pin-feedback').className = 'text-xs font-medium text-slate-600 min-h-[1rem]';
+        syncVisuals();
+        addLog('Входная дверь закрыта и заблокирована');
+      });
+
+      document.getElementById('save-pin-btn').addEventListener('click', () => {
+        const input = document.getElementById('new-pin-input');
+        const val = input.value.trim();
+        const feedback = document.getElementById('pin-feedback');
+        if (!/^\d{4}$/.test(val)) {
+          feedback.textContent = 'PIN должен состоять ровно из 4 цифр';
+          feedback.className = 'text-xs font-semibold text-rose-600 min-h-[1rem]';
+          return;
+        }
+        state.pinCode = val;
+        input.value = '';
+        feedback.textContent = 'Новый PIN-код сохранён';
+        feedback.className = 'text-xs font-semibold text-emerald-600 min-h-[1rem]';
+        addLog('PIN-код двери изменён');
+        saveState();
+      });
+
+      document.getElementById('reset-pin-btn').addEventListener('click', () => {
+        state.pinCode = '1234';
+        state.failedAttempts = 0;
+        state.lockoutUntil = 0;
+        const feedback = document.getElementById('pin-feedback');
+        feedback.textContent = 'PIN сброшен на 1234';
+        feedback.className = 'text-xs font-semibold text-slate-700 min-h-[1rem]';
+        syncVisuals();
+        addLog('PIN-код сброшен на 1234');
+      });
+
+        // Обновление вкладок
+        document.querySelectorAll('.room-tab').forEach((btn) => {
+          const isActive = btn.dataset.room === state.activeRoom;
+          btn.className = isActive
+            ? 'room-tab py-1.5 px-2 rounded-xl text-xs font-medium bg-white text-slate-900 shadow-sm transition'
+            : 'room-tab py-1.5 px-2 rounded-xl text-xs font-medium text-slate-600 hover:text-slate-900 transition';
+        });
+
+        const room = state.rooms[state.activeRoom];
+        document.getElementById('sensor-temp').textContent = `${room.currentTemp.toFixed(1)}°C`;
+        document.getElementById('sensor-humidity').textContent = `${room.humidity}%`;
+        document.getElementById('sensor-co2').textContent = `${room.co2} ppm`;
+
+        const motionDot = document.getElementById('motion-dot');
+        const motionStatus = document.getElementById('motion-status');
+        motionDot.className = `w-2.5 h-2.5 rounded-full ${room.motion ? 'bg-amber-500' : 'bg-slate-300'}`;
+        motionStatus.textContent = room.motion ? 'Движение зафиксировано' : 'Движения нет';
+
+        document.getElementById('door-status').textContent = `Дверь: ${room.doorOpen ? 'открыта' : 'закрыта'}`;
+        document.getElementById('toggle-room-door').textContent = room.doorOpen ? 'Закрыть дверь' : 'Открыть дверь';
+
+        document.getElementById('light-toggle').checked = room.lightOn;
+        document.getElementById('brightness-slider').value = room.brightness;
+        document.getElementById('brightness-val').textContent = `${room.brightness}%`;
+        document.getElementById('warmth-slider').value = room.warmth;
+        const warmthLabel = room.warmth < 3000 ? 'Тёплый' : room.warmth < 4300 ? 'Нейтральный' : 'Холодный';
+        document.getElementById('warmth-val').textContent = `${room.warmth}K (${warmthLabel})`;
+
+        document.getElementById('ac-toggle').checked = room.acOn;
+        document.getElementById('target-temp-val').textContent = `${room.targetTemp}°C`;
+
+        const fanBtn = document.getElementById('fan-toggle');
+        fanBtn.textContent = room.fanOn ? 'Включён' : 'Выключен';
+        fanBtn.className = room.fanOn
+          ? 'px-3 py-1.5 rounded-xl text-xs font-medium bg-sky-50 text-sky-700 border border-sky-200 hover:bg-sky-100 transition'
+          : 'px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-100 text-slate-600 border border-slate-200 hover:bg-slate-200 transition';
+
+        document.getElementById('front-door-label').textContent = state.frontDoorOpen ? 'Открыта' : 'Закрыта';
+        document.getElementById('cutaway-label').textContent = state.cutawayWalls ? 'Разрез' : 'Полные';
+      }
+
+      function selectRoom(key, fly = false) {
+        if (!state.rooms[key]) return;
+        state.activeRoom = key;
+        syncVisuals();
+        if (fly && CAM_PRESETS[key]) {
+          flyToCamera(CAM_PRESETS[key].pos, CAM_PRESETS[key].target);
+          setActiveCamButton(key);
+        }
+      }
+
+      function setActiveCamButton(camKey) {
+        document.querySelectorAll('.cam-btn').forEach((btn) => {
+          const active = btn.dataset.cam === camKey;
+          btn.className = active
+            ? 'cam-btn px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-900 text-white transition'
+            : 'cam-btn px-3 py-1.5 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-100 transition';
+        });
+      }
+
+      function applySceneMode(mode) {
+        state.sceneMode = mode;
+        const labels = {
+          morning: 'Утро',
+          evening: 'Вечерний уют',
+          away: 'Охрана',
+          night: 'Ночь'
+        };
+        document.getElementById('active-scene-subtitle').textContent = `Сценарий: ${labels[mode]} • 4 зоны`;
+
+        document.querySelectorAll('.scene-btn').forEach((btn) => {
+          const active = btn.dataset.scene === mode;
+          btn.className = active
+            ? 'scene-btn px-2.5 py-1.5 rounded-xl text-xs font-medium bg-slate-900 text-white transition'
+            : 'scene-btn px-2.5 py-1.5 rounded-xl text-xs font-medium text-slate-700 hover:bg-slate-100 transition';
+        });
+
+        if (mode === 'morning') {
+          Object.values(state.rooms).forEach((r) => { r.lightOn = true; r.brightness = 95; r.warmth = 4600; r.acOn = true; r.targetTemp = 21; });
+          state.frontDoorOpen = false;
+          hemiLight.intensity = 1.1;
+          dirLight.intensity = 1.35;
+        } else if (mode === 'evening') {
+          state.rooms.living.lightOn = true; state.rooms.living.brightness = 80; state.rooms.living.warmth = 2800;
+          state.rooms.kitchen.lightOn = true; state.rooms.kitchen.brightness = 85; state.rooms.kitchen.warmth = 3400;
+          state.rooms.bedroom.lightOn = true; state.rooms.bedroom.brightness = 55; state.rooms.bedroom.warmth = 2500;
+          state.rooms.hallway.lightOn = true; state.rooms.hallway.brightness = 65; state.rooms.hallway.warmth = 3100;
+          hemiLight.intensity = 0.8;
+          dirLight.intensity = 0.95;
+        } else if (mode === 'away') {
+          Object.values(state.rooms).forEach((r) => { r.lightOn = false; r.acOn = true; r.targetTemp = 19; r.motion = false; r.doorOpen = false; });
+          state.frontDoorOpen = false;
+          hemiLight.intensity = 0.65;
+          dirLight.intensity = 0.7;
+        } else if (mode === 'night') {
+          Object.values(state.rooms).forEach((r) => { r.lightOn = false; r.motion = false; r.doorOpen = false; });
+          state.rooms.hallway.lightOn = true; state.rooms.hallway.brightness = 20; state.rooms.hallway.warmth = 2300;
+          state.frontDoorOpen = false;
+          hemiLight.intensity = 0.35;
+          dirLight.intensity = 0.3;
+        }
+
+        syncVisuals();
+        addLog(`Активирован сценарий «${labels[mode]}»`);
+        showToast(`Сценарий: ${labels[mode]}`);
+      }
+
+      // =========================================================================
+      // 7. ОБРАБОТЧИКИ СОБЫТИЙ UI
+      // =========================================================================
+      document.querySelectorAll('.cam-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const key = btn.dataset.cam;
+          const preset = CAM_PRESETS[key];
+          if (!preset) return;
+          setActiveCamButton(key);
+          flyToCamera(preset.pos, preset.target);
+        });
+      });
+
+      document.querySelectorAll('.scene-btn').forEach((btn) => {
+        btn.addEventListener('click', () => applySceneMode(btn.dataset.scene));
+      });
+
+      document.querySelectorAll('.room-tab').forEach((btn) => {
+        btn.addEventListener('click', () => selectRoom(btn.dataset.room, false));
+      });
+
+      document.getElementById('light-toggle').addEventListener('change', (e) => {
+        const r = state.rooms[state.activeRoom];
+        r.lightOn = e.target.checked;
+        syncVisuals();
+        addLog(`${r.name}: свет ${r.lightOn ? 'включён' : 'выключен'}`);
+      });
+
+      document.getElementById('brightness-slider').addEventListener('input', (e) => {
+        state.rooms[state.activeRoom].brightness = Number(e.target.value);
+        syncVisuals();
+      });
+
+      document.getElementById('warmth-slider').addEventListener('input', (e) => {
+        state.rooms[state.activeRoom].warmth = Number(e.target.value);
+        syncVisuals();
+      });
+
+      document.getElementById('ac-toggle').addEventListener('change', (e) => {
+        const r = state.rooms[state.activeRoom];
+        r.acOn = e.target.checked;
+        syncVisuals();
+        addLog(`${r.name}: кондиционер ${r.acOn ? 'включён' : 'выключен'}`);
+      });
+
+      document.getElementById('temp-minus').addEventListener('click', () => {
+        const r = state.rooms[state.activeRoom];
+        r.targetTemp = Math.max(16, r.targetTemp - 1);
+        syncVisuals();
+      });
+
+      document.getElementById('temp-plus').addEventListener('click', () => {
+        const r = state.rooms[state.activeRoom];
+        r.targetTemp = Math.min(28, r.targetTemp + 1);
+        syncVisuals();
+      });
+
+      document.getElementById('fan-toggle').addEventListener('click', () => {
+        const r = state.rooms[state.activeRoom];
+        r.fanOn = !r.fanOn;
+        syncVisuals();
+        addLog(`${r.name}: вентилятор ${r.fanOn ? 'включён' : 'выключен'}`);
+      });
+
+      document.getElementById('toggle-room-door').addEventListener('click', () => {
+        const r = state.rooms[state.activeRoom];
+        r.doorOpen = !r.doorOpen;
+        syncVisuals();
+        addLog(`${r.name}: дверь ${r.doorOpen ? 'открыта' : 'закрыта'}`);
+      });
+
+      document.getElementById('toggle-front-door').addEventListener('click', () => {
+        state.frontDoorOpen = !state.frontDoorOpen;
+        syncVisuals();
+        addLog(`Входная дверь ${state.frontDoorOpen ? 'открыта' : 'закрыта'}`);
+      });
+
+      document.getElementById('toggle-cutaway').addEventListener('click', () => {
+        state.cutawayWalls = !state.cutawayWalls;
+        syncVisuals();
+        addLog(`Режим стен: ${state.cutawayWalls ? 'разрез' : 'полные'}`);
+      });
+
+      document.getElementById('clear-log-btn').addEventListener('click', () => {
+        document.getElementById('event-log').innerHTML = '';
+      });
+
+      // Мобильный drawer
+      const sidebar = document.getElementById('sidebar');
+      const backdrop = document.getElementById('drawer-backdrop');
+      document.getElementById('mobile-drawer-btn').addEventListener('click', () => {
+        sidebar.classList.remove('translate-x-full');
+        backdrop.classList.remove('hidden');
+      });
+      function closeDrawer() {
+        sidebar.classList.add('translate-x-full');
+        backdrop.classList.add('hidden');
+      }
+      document.getElementById('close-drawer-btn').addEventListener('click', closeDrawer);
+      backdrop.addEventListener('click', closeDrawer);
+
+      // =========================================================================
+      // 8. АНИМАЦИОННЫЙ ЦИКЛ И СИМУЛЯЦИЯ КЛИМАТА
+      // =========================================================================
+      let lastClimateTick = performance.now();
+
+      function animate(now = performance.now()) {
+        requestAnimationFrame(animate);
+
+        // Плавный полёт камеры
+        if (camTransition) {
+          camTransition.progress = Math.min(1, camTransition.progress + 0.045);
+          const t = 1 - Math.pow(1 - camTransition.progress, 3);
+          camera.position.lerp(camTransition.endPos, t * 0.25);
+          controls.target.lerp(camTransition.endTarget, t * 0.25);
+          if (camTransition.progress >= 1) camTransition = null;
+        }
+        controls.update();
+
+        // Анимация дверей
+        const targetFrontAngle = state.frontDoorOpen ? -Math.PI * 0.55 : 0;
+        if (doorPivots.front) {
+          doorPivots.front.rotation.y += (targetFrontAngle - doorPivots.front.rotation.y) * 0.1;
+        }
+        Object.keys(state.rooms).forEach((key) => {
+          const pivot = doorPivots[key];
+          if (!pivot) return;
+          const baseRot = key === 'bedroom' || key === 'hallway' ? Math.PI : 0;
+          const delta = state.rooms[key].doorOpen ? -Math.PI * 0.45 : 0;
+          pivot.rotation.y += ((baseRot + delta) - pivot.rotation.y) * 0.1;
+        });
+
+        // Анимация стен (разрез)
+        cutawayParts.forEach((part) => {
+          const targetH = state.cutawayWalls ? part.lowH : part.fullH;
+          const curH = part.mesh.scale.y * part.fullH;
+        // Анимация вентиляторов и воздушных потоков
+        const speedMult = state.ventSpeed === 'low' ? 0.55 : state.ventSpeed === 'high' ? 1.85 : 1.0;
+        Object.keys(state.rooms).forEach((key) => {
+          const vis = roomVisuals[key];
+          if (!vis) return;
+          const ventActive = state.masterVent && state.rooms[key].fanOn;
+          if (vis.fanRotor && ventActive) {
+            vis.fanRotor.rotation.y += 0.14 * speedMult;
+          }
+          if (vis.airflowParticles && ventActive) {
+            vis.airflowParticles.forEach((p) => {
+              const d = p.userData;
+              d.phase += 0.035 * speedMult * d.speed;
+              p.position.x = d.baseX + Math.cos(d.phase) * d.radius;
+              p.position.z = d.baseZ + Math.sin(d.phase) * d.radius;
+              p.position.y = 0.65 + ((d.phase * 0.45) % 1.45);
+            });
+          }
+        });
+
+        // Обновление таймера авто-блокировки PIN
+        if (state.lockoutUntil > 0 && now % 1000 < 30) {
+          if (Date.now() >= state.lockoutUntil) {
+            state.lockoutUntil = 0;
+          }
+          syncVisuals();
+        }
+
+        renderer.render(scene, camera);
+      }
+
+      // Адаптивный ресайз
+      window.addEventListener('resize', () => {
+        const w = container.clientWidth;
+        const h = Math.max(1, container.clientHeight);
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.setSize(w, h);
+      });
+
+      // Старт
+      loadState();
+      syncVisuals();
+      addLog('Система Smart Home 3D обновлена');
+      window.onload = () => animate();
+    })();
+  </script>
+</body>
+</html>
